@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f0e7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AD Weather" />
+    <meta name="description" content="Live Abu Dhabi weather, local prayer times, and a GPS Qibla compass." />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Abu Dhabi Weather</title>
+  </head>
+  <body>
+    <main class="app-stage">
+      <div class="ambient-sun" aria-hidden="true"></div>
+      <div class="weather-shell">
+        <header class="app-header">
+          <div class="brand-mark" aria-hidden="true">AD</div>
+          <div class="location-lockup">
+            <p class="overline">YOUR CITY</p>
+            <h1>Abu Dhabi</h1>
+            <p>United Arab Emirates</p>
+          </div>
+          <button class="refresh-button is-loading" id="refresh" type="button" aria-label="Refresh Abu Dhabi weather and prayer times">↻</button>
+        </header>
+
+        <section class="current-panel" aria-labelledby="current-heading">
+          <div class="current-topline">
+            <p id="current-heading">Current conditions</p>
+            <div class="unit-switch" aria-label="Temperature unit">
+              <button type="button" class="active" data-unit="C" aria-pressed="true">°C</button>
+              <button type="button" data-unit="F" aria-pressed="false">°F</button>
+            </div>
+          </div>
+
+          <div class="temperature-row">
+            <div>
+              <p class="temperature"><span id="current-temp">39</span><i>°</i></p>
+              <h2 id="current-label">Clear skies</h2>
+              <p class="high-low" id="high-low">H 42° · L 31°</p>
+            </div>
+            <div class="sun-illustration" id="current-glyph" aria-label="Clear skies">☀</div>
+          </div>
+
+          <div class="advisory">
+            <span class="advisory-dot" aria-hidden="true"></span>
+            <p id="advisory">Heat feels intense. Take shade and water breaks.</p>
+          </div>
+        </section>
+
+        <section class="section-block" aria-labelledby="hourly-heading">
+          <div class="section-heading">
+            <div>
+              <p class="overline">NEXT UP</p>
+              <h2 id="hourly-heading">Hourly outlook</h2>
+            </div>
+            <p class="data-status loading" id="weather-status" aria-live="polite">Updating</p>
+          </div>
+          <div class="hourly-strip" id="hourly-strip" tabindex="0" aria-label="Hourly forecast"></div>
+        </section>
+
+        <section class="prayer-panel" aria-labelledby="prayer-heading">
+          <div class="prayer-header">
+            <div>
+              <p class="overline">ABU DHABI LOCAL</p>
+              <h2 id="prayer-heading">Prayer times</h2>
+              <p class="hijri-date" id="hijri-date">Abu Dhabi · UAE</p>
+            </div>
+            <span class="crescent-mark" aria-hidden="true">☾</span>
+          </div>
+
+          <div class="next-prayer" aria-live="polite">
+            <div>
+              <span>Next prayer</span>
+              <strong id="next-prayer-name">Finding next prayer</strong>
+            </div>
+            <p id="next-prayer-countdown">Abu Dhabi time</p>
+          </div>
+
+          <div class="prayer-grid" id="prayer-grid" aria-label="Today's five prayer times"></div>
+
+          <div class="prayer-footnote">
+            <p id="prayer-method">Gulf Region · UAE time · AlAdhan</p>
+            <span class="data-status loading" id="prayer-status">Updating</span>
+          </div>
+        </section>
+
+        <section class="qibla-panel" aria-labelledby="qibla-heading">
+          <div class="qibla-header">
+            <div>
+              <p class="overline">GPS COMPASS</p>
+              <h2 id="qibla-heading">Qibla direction</h2>
+              <p>Face the Kaaba from your exact location</p>
+            </div>
+            <span class="kaaba-mark" aria-hidden="true"></span>
+          </div>
+
+          <div class="qibla-body">
+            <div class="qibla-compass" id="qibla-compass" aria-label="Qibla bearing from north">
+              <div class="compass-rose" id="compass-rose">
+                <span class="north">N</span>
+                <span class="east">E</span>
+                <span class="south">S</span>
+                <span class="west">W</span>
+                <span class="qibla-needle" id="qibla-needle"><i aria-hidden="true"></i></span>
+              </div>
+              <span class="compass-center" aria-hidden="true"></span>
+            </div>
+            <div class="qibla-reading">
+              <p id="qibla-source">From north</p>
+              <strong id="qibla-degrees">260°</strong>
+              <span id="qibla-distance">1,550 km to Makkah</span>
+            </div>
+          </div>
+
+          <button class="qibla-button" id="qibla-button" type="button">Use my GPS &amp; compass</button>
+          <p class="qibla-status idle" id="qibla-status" aria-live="polite">Abu Dhabi estimate shown. Tap for your exact direction.</p>
+        </section>
+
+        <section class="detail-grid" aria-label="Weather details">
+          <article class="detail-card humidity-card">
+            <div class="detail-label"><span aria-hidden="true">◌</span>Humidity</div>
+            <strong id="humidity">46%</strong>
+            <div class="humidity-track" aria-hidden="true"><span id="humidity-bar"></span></div>
+            <p id="feels-like">Feels like 45°</p>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label"><span aria-hidden="true">↗</span>Wind</div>
+            <strong id="wind-speed">16</strong>
+            <p id="wind-direction">km/h · NW</p>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label"><span aria-hidden="true">☼</span>UV index</div>
+            <strong id="uv-index">10</strong>
+            <p id="uv-label">Very high</p>
+          </article>
+          <article class="detail-card">
+            <div class="detail-label"><span aria-hidden="true">◔</span>Sunset</div>
+            <strong class="clock-value" id="sunset">7:12 PM</strong>
+            <p id="sunrise">Sunrise 5:43 AM</p>
+          </article>
+        </section>
+
+        <section class="week-panel" aria-labelledby="week-heading">
+          <div class="section-heading week-heading">
+            <div>
+              <p class="overline">PLAN AHEAD</p>
+              <h2 id="week-heading">Seven days</h2>
+            </div>
+            <span class="calendar-mark" aria-hidden="true">7</span>
+          </div>
+          <div class="week-list" id="week-list"></div>
+        </section>
+
+        <footer>
+          <p id="updated-time">Connecting to Abu Dhabi weather…</p>
+          <p>Forecast data by Open-Meteo</p>
+        </footer>
+      </div>
+    </main>
+    <script src="app.js" defer></script>
+  </body>
+</html>
