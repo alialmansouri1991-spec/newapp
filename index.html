@@ -8,8 +8,196 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="AD Weather" />
     <meta name="description" content="Live Abu Dhabi weather, local prayer times, and a GPS Qibla compass." />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css" />
+    <style>
+:root {
+  --paper: #f4f0e7;
+  --paper-deep: #e9e1d4;
+  --ink: #17211b;
+  --muted: #6f756c;
+  --line: rgba(23, 33, 27, 0.14);
+  --sun: #ffb84d;
+  --sun-deep: #e0712a;
+  --sage: #80907f;
+  --wash: rgba(255, 255, 255, 0.4);
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; background: #dfd8cb; color: var(--ink); -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100%;
+  margin: 0;
+  background: #dfd8cb;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button { color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; }
+.app-stage { position: relative; min-height: 100svh; overflow: hidden; isolation: isolate; }
+.ambient-sun {
+  position: fixed;
+  z-index: -1;
+  top: -22vw;
+  right: -8vw;
+  width: min(65vw, 720px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(255, 184, 77, 0.48);
+}
+.weather-shell {
+  position: relative;
+  width: min(100%, 430px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: radial-gradient(circle at 105% 9%, rgba(255, 184, 77, 0.24) 0 19%, transparent 19.2%), linear-gradient(145deg, rgba(255,255,255,.18), transparent 34%), var(--paper);
+  box-shadow: 0 20px 70px rgba(70, 56, 32, 0.12);
+}
+.weather-shell::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  opacity: .3;
+  background-image: radial-gradient(circle, rgba(23,33,27,.12) 0 .5px, transparent .7px), radial-gradient(circle, rgba(224,113,42,.08) 0 .45px, transparent .7px);
+  background-position: 0 0, 4px 7px;
+  background-size: 9px 9px, 13px 13px;
+  mix-blend-mode: multiply;
+}
+.weather-shell > * { position: relative; z-index: 1; }
+.app-header { display: grid; grid-template-columns: 44px 1fr 44px; gap: 12px; align-items: center; margin-bottom: 22px; }
+.brand-mark, .refresh-button { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; }
+.brand-mark { background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 850; letter-spacing: -.04em; }
+.location-lockup h1, .location-lockup p, .overline { margin: 0; }
+.location-lockup h1 { margin-top: 2px; font-size: 23px; font-weight: 780; letter-spacing: -.045em; line-height: 1; }
+.location-lockup > p:last-child { margin-top: 5px; color: var(--muted); font-size: 12px; font-weight: 550; }
+.overline, .current-topline > p, .detail-label { color: var(--muted); font-size: 10px; font-weight: 760; letter-spacing: .14em; text-transform: uppercase; }
+.refresh-button { border: 1px solid var(--line); background: rgba(255,255,255,.34); font-size: 23px; cursor: pointer; transition: transform 180ms ease; }
+.refresh-button:active { transform: scale(.92); }
+.refresh-button.is-loading { animation: spin 1.1s linear infinite; }
+.current-panel { margin: 0 -18px; padding: 23px 18px 26px; border-block: 1px solid var(--line); }
+.current-topline, .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.current-topline > p { margin: 0; }
+.unit-switch { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.35); }
+.unit-switch button { min-width: 40px; padding: 6px 9px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 720; cursor: pointer; }
+.unit-switch button.active { background: var(--ink); color: var(--paper); }
+.temperature-row { display: flex; min-height: 210px; justify-content: space-between; align-items: center; }
+.temperature { margin: 4px 0 0; font-size: clamp(88px, 26vw, 112px); font-weight: 770; letter-spacing: -.095em; line-height: .83; }
+.temperature i { display: inline-block; margin-left: 5px; vertical-align: top; font-size: 38px; font-style: normal; font-weight: 650; letter-spacing: -.05em; }
+.temperature-row h2 { margin: 17px 0 6px; font-family: Georgia, "Times New Roman", serif; font-size: 25px; font-style: italic; font-weight: 500; letter-spacing: -.035em; }
+.high-low { margin: 0; color: var(--muted); font-size: 13px; font-weight: 650; }
+.sun-illustration { display: grid; width: 105px; height: 105px; flex: 0 0 105px; place-items: center; margin-right: -13px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 18px rgba(255,184,77,.12), 0 18px 35px rgba(224,113,42,.2); font-family: Georgia, serif; font-size: 48px; }
+.advisory { display: flex; gap: 10px; align-items: flex-start; padding: 14px 15px; border: 1px solid rgba(224,113,42,.24); border-radius: 14px; background: rgba(255,184,77,.14); }
+.advisory p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 13px; line-height: 1.45; }
+.advisory-dot { width: 8px; height: 8px; flex: 0 0 8px; margin-top: 5px; border-radius: 50%; background: var(--sun-deep); box-shadow: 0 0 0 4px rgba(224,113,42,.12); }
+.section-block { padding: 28px 0 24px; border-bottom: 1px solid var(--line); }
+.section-heading h2 { margin: 3px 0 0; font-size: 24px; font-weight: 760; letter-spacing: -.055em; }
+.data-status { position: relative; margin: 0; padding-left: 13px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.data-status::before { content: ""; position: absolute; top: 50%; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--sun-deep); transform: translateY(-50%); }
+.data-status.live::before { background: #698c6f; }
+.data-status.loading::before { animation: pulse 1s ease-in-out infinite; }
+.hourly-strip { display: flex; gap: 9px; margin: 18px -18px -4px; padding: 0 18px 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+.hourly-strip::-webkit-scrollbar { display: none; }
+.hourly-strip:focus-visible { outline: 2px solid var(--sun-deep); outline-offset: 3px; }
+.hour-card { display: grid; min-width: 76px; padding: 13px 8px 12px; place-items: center; scroll-snap-align: start; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.27); }
+.hour-card.now { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.hour-card p, .hour-card small { margin: 0; color: var(--muted); font-size: 10px; font-weight: 650; }
+.hour-card.now p, .hour-card.now small { color: rgba(244,240,231,.66); }
+.weather-glyph { display: grid; min-height: 38px; place-items: center; color: var(--sun-deep); font-family: Georgia, serif; font-size: 25px; }
+.hour-card.now .weather-glyph { color: var(--sun); }
+.hour-card strong { margin: 2px 0 6px; font-size: 18px; letter-spacing: -.04em; }
+.prayer-panel { margin: 24px 0 0; padding: 21px 17px 15px; border-radius: 24px; background: #17211b; color: #f4f0e7; box-shadow: 0 18px 36px rgba(23,33,27,.16); }
+.prayer-header, .prayer-footnote, .next-prayer { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.prayer-header .overline { color: rgba(244,240,231,.56); }
+.prayer-header h2 { margin: 3px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 27px; font-style: italic; font-weight: 500; letter-spacing: -.045em; }
+.hijri-date { margin: 7px 0 0; color: rgba(244,240,231,.58); font-size: 10px; font-weight: 600; }
+.crescent-mark { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border: 1px solid rgba(244,240,231,.14); border-radius: 50%; background: rgba(244,240,231,.06); color: var(--sun); font-family: Georgia, serif; font-size: 28px; }
+.next-prayer { margin-top: 18px; padding: 13px 14px; border: 1px solid rgba(255,184,77,.22); border-radius: 15px; background: rgba(255,184,77,.1); }
+.next-prayer div { display: flex; align-items: baseline; gap: 8px; }
+.next-prayer span { color: rgba(244,240,231,.58); font-size: 9px; font-weight: 740; letter-spacing: .1em; text-transform: uppercase; }
+.next-prayer strong { font-size: 15px; }
+.next-prayer p { margin: 0; color: var(--sun); font-size: 10px; font-weight: 720; white-space: nowrap; }
+.prayer-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; margin: 12px 0; }
+.prayer-time { display: grid; min-width: 0; min-height: 87px; padding: 9px 3px 8px; place-items: center; border: 1px solid rgba(244,240,231,.1); border-radius: 13px; text-align: center; }
+.prayer-time > span { color: rgba(244,240,231,.5); font-family: Arial,sans-serif; font-size: 11px; }
+.prayer-time strong { font-size: 10px; letter-spacing: -.02em; }
+.prayer-time time { color: rgba(244,240,231,.63); font-size: 8px; font-weight: 670; white-space: nowrap; }
+.prayer-time.is-next { border-color: var(--sun); background: var(--sun); color: #17211b; }
+.prayer-time.is-next > span, .prayer-time.is-next time { color: rgba(23,33,27,.68); }
+.prayer-footnote { padding-top: 12px; border-top: 1px solid rgba(244,240,231,.1); }
+.prayer-footnote p { margin: 0; color: rgba(244,240,231,.5); font-size: 8px; }
+.prayer-footnote .data-status { color: rgba(244,240,231,.56); font-size: 9px; }
+.qibla-panel { margin-top: 12px; padding: 22px 18px 17px; border: 1px solid var(--line); border-radius: 24px; background: rgba(255,255,255,.34); }
+.qibla-header,.qibla-body { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.qibla-header h2 { margin: 3px 0 0; font-size: 24px; font-weight: 760; letter-spacing: -.055em; }
+.qibla-header > div > p:last-child { margin: 6px 0 0; color: var(--muted); font-family: Georgia,"Times New Roman",serif; font-size: 11px; }
+.kaaba-mark { position: relative; width: 37px; height: 33px; flex: 0 0 37px; border-radius: 4px; background: var(--ink); box-shadow: 0 8px 18px rgba(23,33,27,.17); }
+.kaaba-mark::after { content:""; position:absolute; top:9px; right:0; left:0; height:4px; background:var(--sun); }
+.qibla-body { justify-content: flex-start; margin: 20px 0 17px; }
+.qibla-compass { position: relative; width: 142px; height: 142px; flex: 0 0 142px; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 8px rgba(128,144,127,.08); }
+.qibla-compass::before,.qibla-compass::after { content:""; position:absolute; z-index:0; background:var(--line); }
+.qibla-compass::before { top:18px; bottom:18px; left:50%; width:1px; }
+.qibla-compass::after { top:50%; right:18px; left:18px; height:1px; }
+.compass-rose { position:absolute; z-index:1; inset:0; border-radius:50%; transition:transform 220ms ease-out; }
+.compass-rose > span:not(.qibla-needle) { position:absolute; color:var(--muted); font-size:9px; font-weight:820; }
+.compass-rose .north { top:9px; left:50%; color:var(--sun-deep); transform:translateX(-50%); }
+.compass-rose .east { top:50%; right:10px; transform:translateY(-50%); }
+.compass-rose .south { bottom:9px; left:50%; transform:translateX(-50%); }
+.compass-rose .west { top:50%; left:10px; transform:translateY(-50%); }
+.qibla-needle { position:absolute; z-index:2; inset:14px 50% 14px auto; width:2px; transform-origin:50% 57px; transition:transform 240ms ease-out; }
+.qibla-needle::before { content:""; position:absolute; top:19px; left:0; width:2px; height:43px; background:linear-gradient(var(--sun-deep),var(--sun)); }
+.qibla-needle i { position:absolute; top:11px; left:-4px; width:10px; height:10px; border-radius:2px; background:var(--ink); box-shadow:inset 0 3px 0 var(--sun); }
+.compass-center { position:absolute; z-index:4; top:50%; left:50%; width:13px; height:13px; border:3px solid var(--paper); border-radius:50%; background:var(--ink); box-shadow:0 0 0 1px var(--line); transform:translate(-50%,-50%); }
+.qibla-reading { display:grid; gap:4px; }
+.qibla-reading p,.qibla-reading span,.qibla-status { margin:0; color:var(--muted); font-size:10px; }
+.qibla-reading p { font-weight:760; letter-spacing:.1em; text-transform:uppercase; }
+.qibla-reading strong { font-size:46px; font-weight:770; letter-spacing:-.075em; line-height:1; }
+.qibla-reading span { font-family:Georgia,"Times New Roman",serif; }
+.qibla-button { width:100%; min-height:45px; border:0; border-radius:14px; background:var(--ink); color:var(--paper); font-size:12px; font-weight:760; cursor:pointer; }
+.qibla-button:disabled { cursor:wait; opacity:.62; }
+.qibla-status { min-height:29px; padding:9px 4px 0; line-height:1.4; text-align:center; }
+.qibla-status.active { color:#698c6f; }
+.qibla-status.error { color:var(--sun-deep); }
+.detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 24px 0; }
+.detail-card { min-height: 148px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--wash); }
+.detail-label { display: flex; align-items: center; gap: 7px; letter-spacing: .1em; }
+.detail-label span { color: var(--sun-deep); font-size: 17px; }
+.detail-card strong { display: block; margin-top: 19px; font-size: 37px; font-weight: 760; letter-spacing: -.065em; line-height: .9; }
+.detail-card strong.clock-value { font-size: 27px; letter-spacing: -.055em; }
+.detail-card p { margin: 10px 0 0; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 12px; }
+.humidity-track { height: 4px; margin-top: 16px; overflow: hidden; border-radius: 999px; background: var(--paper-deep); }
+.humidity-track span { display: block; width: 46%; height: 100%; border-radius: inherit; background: var(--sage); }
+.humidity-card p { margin-top: 8px; }
+.week-panel { padding: 22px 18px 8px; border: 1px solid var(--line); border-radius: 24px; background: rgba(255,255,255,.3); }
+.week-heading { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.calendar-mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: var(--sun); font-size: 15px; font-weight: 800; }
+.day-row { display: grid; grid-template-columns: minmax(82px,1fr) 40px 42px 67px; gap: 6px; align-items: center; min-height: 64px; border-bottom: 1px solid var(--line); }
+.day-row:last-child { border-bottom: 0; }
+.day-name { display: grid; gap: 3px; }
+.day-name strong { font-size: 13px; }
+.day-name small { overflow: hidden; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.day-glyph { min-height: 32px; font-size: 22px; }
+.rain-chance { color: var(--sage); font-size: 10px; font-weight: 700; text-align: center; }
+.day-temp { display: flex; justify-content: flex-end; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.day-temp span { color: var(--muted); }
+footer { display: grid; gap: 5px; padding: 23px 4px 4px; text-align: center; }
+footer p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+footer p:last-child { text-transform: uppercase; letter-spacing: .1em; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes pulse { 50% { opacity: .35; transform: translateY(-50%) scale(.75); } }
+@media (min-width: 600px) { .app-stage { padding: 24px 0; } .weather-shell { min-height: calc(100svh - 48px); border-radius: 38px; } }
+@media (max-width: 365px) { .weather-shell { padding-inline: 14px; } .current-panel { margin-inline: -14px; padding-inline: 14px; } .temperature { font-size: 82px; } .sun-illustration { width: 88px; height: 88px; flex-basis: 88px; } .day-row { grid-template-columns: minmax(76px,1fr) 34px 38px 62px; } .qibla-compass { width:126px; height:126px; flex-basis:126px; } .qibla-needle { inset-block:6px; transform-origin:50% 57px; } }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#17211b; --paper-deep:#29342d; --ink:#f3eee4; --muted:#a8b0a7; --line:rgba(244,240,231,.14); --wash:rgba(255,255,255,.04); }
+  html,body { background:#0f1612; }
+  .weather-shell { background: radial-gradient(circle at 105% 9%, rgba(255,184,77,.14) 0 19%, transparent 19.2%), var(--paper); }
+  .weather-shell::before { opacity:.12; mix-blend-mode:screen; }
+  .brand-mark,.unit-switch button.active,.hour-card.now { background:#f3eee4; color:#17211b; }
+}
+
+    </style>
     <title>Abu Dhabi Weather</title>
   </head>
   <body>
@@ -160,6 +348,314 @@
         </footer>
       </div>
     </main>
-    <script src="app.js" defer></script>
+    <script>
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast?latitude=24.4539&longitude=54.3773&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max&temperature_unit=celsius&wind_speed_unit=kmh&timezone=Asia%2FDubai&forecast_days=7";
+
+const SAMPLE_WEATHER = {
+  current: { time: "2026-07-16T10:00", temperature_2m: 39, relative_humidity_2m: 46, apparent_temperature: 45, is_day: 1, weather_code: 0, wind_speed_10m: 16, wind_direction_10m: 322, surface_pressure: 997 },
+  hourly: {
+    time: ["2026-07-16T10:00","2026-07-16T11:00","2026-07-16T12:00","2026-07-16T13:00","2026-07-16T14:00","2026-07-16T15:00","2026-07-16T16:00","2026-07-16T17:00","2026-07-16T18:00","2026-07-16T19:00"],
+    temperature_2m: [39,40,41,42,42,41,40,39,37,36],
+    precipitation_probability: [0,0,0,0,0,0,0,0,0,0],
+    weather_code: [0,0,0,1,1,1,1,0,0,0]
+  },
+  daily: {
+    time: ["2026-07-16","2026-07-17","2026-07-18","2026-07-19","2026-07-20","2026-07-21","2026-07-22"],
+    weather_code: [0,0,1,1,0,1,0],
+    temperature_2m_max: [42,43,42,41,42,43,42],
+    temperature_2m_min: [31,32,32,31,31,32,31],
+    sunrise: ["2026-07-16T05:43","2026-07-17T05:44","2026-07-18T05:44","2026-07-19T05:45","2026-07-20T05:45","2026-07-21T05:46","2026-07-22T05:46"],
+    sunset: ["2026-07-16T19:12","2026-07-17T19:11","2026-07-18T19:11","2026-07-19T19:10","2026-07-20T19:10","2026-07-21T19:09","2026-07-22T19:09"],
+    uv_index_max: [10,10,9,9,10,10,9],
+    precipitation_probability_max: [0,0,0,0,0,0,0]
+  }
+};
+
+const SAMPLE_PRAYERS = {
+  timings: { Fajr: "04:09", Sunrise: "05:44", Dhuhr: "12:29", Asr: "15:52", Maghrib: "19:13", Isha: "20:43" },
+  date: { hijri: { day: "2", month: { en: "Safar", ar: "صَفَر" }, year: "1448" } },
+  meta: { method: { name: "Gulf Region" }, timezone: "Asia/Dubai" }
+};
+
+const PRAYER_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+const PRAYER_ARABIC = { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" };
+const KAABA_COORDINATES = { latitude: 21.4225, longitude: 39.8262 };
+const ABU_DHABI_COORDINATES = { latitude: 24.4539, longitude: 54.3773 };
+const state = {
+  weather: readCache("ad-weather") || SAMPLE_WEATHER,
+  prayers: readCache("ad-prayers") || SAMPLE_PRAYERS,
+  unit: readCache("ad-unit") || "C",
+  weatherLive: false,
+  prayerLive: false,
+  qibla: {
+    mode: "idle",
+    bearing: qiblaBearing(ABU_DHABI_COORDINATES.latitude, ABU_DHABI_COORDINATES.longitude),
+    distance: distanceToKaaba(ABU_DHABI_COORDINATES.latitude, ABU_DHABI_COORDINATES.longitude),
+    heading: null
+  }
+};
+
+function el(id) { return document.getElementById(id); }
+function readCache(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function writeCache(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+function cleanPrayerTime(value) { return String(value).split(" ")[0]; }
+function prayerMinutes(value) { const [hour, minute] = cleanPrayerTime(value).split(":").map(Number); return hour * 60 + minute; }
+function displayTemp(value) { return Math.round(state.unit === "C" ? value : value * 9 / 5 + 32); }
+function parseAbuDhabiTime(value) { return new Date(`${value}${value.includes("T") ? ":00" : "T12:00:00"}+04:00`); }
+function formatClock(value) {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Dubai" }).format(parseAbuDhabiTime(value));
+}
+function weatherLabel(code) {
+  if (code === 0) return "Clear skies";
+  if (code <= 2) return "Mostly sunny";
+  if (code === 3) return "Overcast";
+  if (code === 45 || code === 48) return "Hazy";
+  if (code >= 51 && code <= 67) return "Light rain";
+  if (code >= 80 && code <= 82) return "Showers";
+  if (code >= 95) return "Thunderstorms";
+  return "Partly cloudy";
+}
+function weatherGlyph(code) {
+  if (code === 0) return "☀";
+  if (code <= 2) return "◒";
+  if (code === 3) return "☁";
+  if (code === 45 || code === 48) return "≋";
+  if (code >= 51 && code <= 82) return "☂";
+  if (code >= 95) return "ϟ";
+  return "◒";
+}
+function windCompass(degrees) {
+  return ["N","NE","E","SE","S","SW","W","NW"][Math.round(degrees / 45) % 8];
+}
+function uvLabel(uv) {
+  if (uv >= 11) return "Extreme";
+  if (uv >= 8) return "Very high";
+  if (uv >= 6) return "High";
+  if (uv >= 3) return "Moderate";
+  return "Low";
+}
+function advisory(weather) {
+  if (weather.current.apparent_temperature >= 45) return "Heat feels intense. Take shade and water breaks.";
+  if (weather.daily.uv_index_max[0] >= 8) return "Very high UV. The gentlest hours are early and late.";
+  if (weather.current.relative_humidity_2m >= 70) return "Humidity is elevated. Expect a heavier feel outdoors.";
+  return "A warm, settled day with little chance of rain.";
+}
+function formatPrayerTime(value) {
+  const [hour, minute] = cleanPrayerTime(value).split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+}
+function abuDhabiMinutes(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Dubai" }).formatToParts(date);
+  return Number(parts.find(part => part.type === "hour").value) * 60 + Number(parts.find(part => part.type === "minute").value);
+}
+function formatCountdown(total) {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (!hours) return `${minutes} min`;
+  if (!minutes) return `${hours} hr`;
+  return `${hours} hr ${minutes} min`;
+}
+function toRadians(value) { return value * Math.PI / 180; }
+function toDegrees(value) { return value * 180 / Math.PI; }
+function qiblaBearing(latitude, longitude) {
+  const originLatitude = toRadians(latitude);
+  const kaabaLatitude = toRadians(KAABA_COORDINATES.latitude);
+  const longitudeDelta = toRadians(KAABA_COORDINATES.longitude - longitude);
+  const y = Math.sin(longitudeDelta);
+  const x = Math.cos(originLatitude) * Math.tan(kaabaLatitude) - Math.sin(originLatitude) * Math.cos(longitudeDelta);
+  return (toDegrees(Math.atan2(y, x)) + 360) % 360;
+}
+function distanceToKaaba(latitude, longitude) {
+  const latitudeDelta = toRadians(KAABA_COORDINATES.latitude - latitude);
+  const longitudeDelta = toRadians(KAABA_COORDINATES.longitude - longitude);
+  const originLatitude = toRadians(latitude);
+  const kaabaLatitude = toRadians(KAABA_COORDINATES.latitude);
+  const haversine = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(originLatitude) * Math.cos(kaabaLatitude) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+function currentAbuDhabiDate() {
+  const parts = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Dubai" }).formatToParts(new Date());
+  const get = type => parts.find(part => part.type === type).value;
+  return `${get("day")}-${get("month")}-${get("year")}`;
+}
+
+function renderWeather() {
+  const weather = state.weather;
+  const code = weather.current.weather_code;
+  el("current-temp").textContent = displayTemp(weather.current.temperature_2m);
+  el("current-label").textContent = weatherLabel(code);
+  el("high-low").textContent = `H ${displayTemp(weather.daily.temperature_2m_max[0])}° · L ${displayTemp(weather.daily.temperature_2m_min[0])}°`;
+  el("current-glyph").textContent = weatherGlyph(code);
+  el("current-glyph").setAttribute("aria-label", weatherLabel(code));
+  el("advisory").textContent = advisory(weather);
+
+  let start = weather.hourly.time.findIndex(time => time >= weather.current.time);
+  if (start < 0) start = 0;
+  el("hourly-strip").innerHTML = weather.hourly.time.slice(start, start + 10).map((time, offset) => {
+    const index = start + offset;
+    const hourCode = weather.hourly.weather_code[index];
+    return `<article class="hour-card ${offset === 0 ? "now" : ""}"><p>${offset === 0 ? "Now" : formatClock(time).replace(":00", "")}</p><span class="weather-glyph" aria-label="${weatherLabel(hourCode)}">${weatherGlyph(hourCode)}</span><strong>${displayTemp(weather.hourly.temperature_2m[index])}°</strong><small>${weather.hourly.precipitation_probability[index]}% rain</small></article>`;
+  }).join("");
+
+  el("humidity").textContent = `${weather.current.relative_humidity_2m}%`;
+  el("humidity-bar").style.width = `${weather.current.relative_humidity_2m}%`;
+  el("feels-like").textContent = `Feels like ${displayTemp(weather.current.apparent_temperature)}°`;
+  el("wind-speed").textContent = Math.round(weather.current.wind_speed_10m);
+  el("wind-direction").textContent = `km/h · ${windCompass(weather.current.wind_direction_10m)}`;
+  el("uv-index").textContent = Math.round(weather.daily.uv_index_max[0]);
+  el("uv-label").textContent = uvLabel(weather.daily.uv_index_max[0]);
+  el("sunset").textContent = formatClock(weather.daily.sunset[0]);
+  el("sunrise").textContent = `Sunrise ${formatClock(weather.daily.sunrise[0])}`;
+
+  el("week-list").innerHTML = weather.daily.time.map((day, index) => {
+    const dayCode = weather.daily.weather_code[index];
+    const name = index === 0 ? "Today" : new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Asia/Dubai" }).format(parseAbuDhabiTime(day));
+    return `<div class="day-row"><div class="day-name"><strong>${name}</strong><small>${weatherLabel(dayCode)}</small></div><span class="weather-glyph day-glyph" aria-label="${weatherLabel(dayCode)}">${weatherGlyph(dayCode)}</span><span class="rain-chance">${weather.daily.precipitation_probability_max[index]}%</span><div class="day-temp"><strong>${displayTemp(weather.daily.temperature_2m_max[index])}°</strong><span>${displayTemp(weather.daily.temperature_2m_min[index])}°</span></div></div>`;
+  }).join("");
+
+  el("weather-status").className = `data-status ${state.weatherLive ? "live" : "offline"}`;
+  el("weather-status").textContent = state.weatherLive ? "Live" : "Saved view";
+  el("updated-time").textContent = state.weatherLive ? `Updated ${formatClock(weather.current.time)} · Abu Dhabi time` : "Showing the saved Abu Dhabi outlook. Tap refresh when you’re back online.";
+}
+
+function prayerSchedule() {
+  return PRAYER_NAMES.map(name => ({ name, arabic: PRAYER_ARABIC[name], time: cleanPrayerTime(state.prayers.timings[name]) }));
+}
+function nextPrayer() {
+  const schedule = prayerSchedule();
+  const now = abuDhabiMinutes();
+  let index = schedule.findIndex(prayer => prayerMinutes(prayer.time) > now);
+  let away;
+  if (index < 0) { index = 0; away = 24 * 60 - now + prayerMinutes(schedule[0].time); }
+  else { away = prayerMinutes(schedule[index].time) - now; }
+  return { index, name: schedule[index].name, countdown: formatCountdown(away) };
+}
+function renderPrayers() {
+  const prayers = state.prayers;
+  const next = nextPrayer();
+  el("hijri-date").textContent = `${prayers.date.hijri.day} ${prayers.date.hijri.month.en} ${prayers.date.hijri.year} AH`;
+  el("next-prayer-name").textContent = next.name;
+  el("next-prayer-countdown").textContent = `in ${next.countdown}`;
+  el("prayer-grid").innerHTML = prayerSchedule().map((prayer, index) => `<article class="prayer-time ${index === next.index ? "is-next" : ""}"><span lang="ar" dir="rtl">${prayer.arabic}</span><strong>${prayer.name}</strong><time datetime="${prayer.time}">${formatPrayerTime(prayer.time)}</time></article>`).join("");
+  el("prayer-method").textContent = `${prayers.meta.method.name} · UAE time · AlAdhan`;
+  el("prayer-status").className = `data-status ${state.prayerLive ? "live" : "offline"}`;
+  el("prayer-status").textContent = state.prayerLive ? "Live" : "Saved";
+}
+
+function renderQibla() {
+  const qibla = state.qibla;
+  el("compass-rose").style.transform = `rotate(${-1 * (qibla.heading || 0)}deg)`;
+  el("qibla-needle").style.transform = `rotate(${qibla.bearing}deg)`;
+  el("qibla-compass").setAttribute("aria-label", `Qibla bearing ${Math.round(qibla.bearing)} degrees from north`);
+  el("qibla-degrees").textContent = `${Math.round(qibla.bearing)}°`;
+  el("qibla-distance").textContent = `${Math.round(qibla.distance).toLocaleString()} km to Makkah`;
+  el("qibla-source").textContent = qibla.mode === "active" ? "GPS & compass live" : "From north";
+  el("qibla-button").disabled = qibla.mode === "locating";
+  el("qibla-button").textContent = qibla.mode === "locating" ? "Finding your location…" : qibla.mode === "active" ? "Refresh GPS & compass" : "Use my GPS & compass";
+  el("qibla-status").className = `qibla-status ${qibla.mode}`;
+  const messages = {
+    idle: "Abu Dhabi estimate shown. Tap for your exact direction.",
+    locating: "Allow location and motion access when your iPhone asks.",
+    active: qibla.heading === null ? "GPS locked. Move your iPhone gently to wake the compass." : "Live direction locked. Keep your iPhone flat and away from metal.",
+    bearing: "GPS locked. Motion access is off, so align the arrow using north.",
+    error: "Location was not available. Check Safari Location Services and try again."
+  };
+  el("qibla-status").textContent = messages[qibla.mode];
+}
+
+async function enableQibla() {
+  state.qibla.mode = "locating";
+  renderQibla();
+  let compassAllowed = true;
+
+  try {
+    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === "function") {
+      compassAllowed = (await window.DeviceOrientationEvent.requestPermission()) === "granted";
+    }
+
+    const position = await new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error("GPS is unavailable"));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    });
+
+    state.qibla.bearing = qiblaBearing(position.coords.latitude, position.coords.longitude);
+    state.qibla.distance = distanceToKaaba(position.coords.latitude, position.coords.longitude);
+    state.qibla.mode = compassAllowed ? "active" : "bearing";
+  } catch {
+    state.qibla.mode = "error";
+  }
+
+  renderQibla();
+}
+
+function handleOrientation(event) {
+  const heading = typeof event.webkitCompassHeading === "number" ? event.webkitCompassHeading : event.absolute && typeof event.alpha === "number" ? (360 - event.alpha) % 360 : null;
+  if (heading !== null) {
+    state.qibla.heading = heading;
+    if (state.qibla.mode === "active") renderQibla();
+  }
+}
+
+async function refresh() {
+  el("refresh").classList.add("is-loading");
+  el("weather-status").className = "data-status loading";
+  el("weather-status").textContent = "Updating";
+  el("prayer-status").className = "data-status loading";
+  el("prayer-status").textContent = "Updating";
+
+  await Promise.all([
+    fetch(FORECAST_URL, { cache: "no-store" }).then(response => {
+      if (!response.ok) throw new Error("Weather unavailable");
+      return response.json();
+    }).then(weather => {
+      state.weather = weather;
+      state.weatherLive = true;
+      writeCache("ad-weather", weather);
+    }).catch(() => { state.weatherLive = false; }),
+    fetch(`https://api.aladhan.com/v1/timings/${currentAbuDhabiDate()}?latitude=24.4539&longitude=54.3773&method=8&school=0`, { cache: "no-store" }).then(response => {
+      if (!response.ok) throw new Error("Prayer times unavailable");
+      return response.json();
+    }).then(payload => {
+      state.prayers = payload.data;
+      state.prayerLive = true;
+      writeCache("ad-prayers", payload.data);
+    }).catch(() => { state.prayerLive = false; })
+  ]);
+
+  renderWeather();
+  renderPrayers();
+  el("refresh").classList.remove("is-loading");
+}
+
+document.querySelectorAll("[data-unit]").forEach(button => {
+  button.addEventListener("click", () => {
+    state.unit = button.dataset.unit;
+    writeCache("ad-unit", state.unit);
+    document.querySelectorAll("[data-unit]").forEach(option => {
+      const active = option.dataset.unit === state.unit;
+      option.classList.toggle("active", active);
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    renderWeather();
+  });
+});
+el("refresh").addEventListener("click", refresh);
+el("qibla-button").addEventListener("click", enableQibla);
+window.addEventListener("deviceorientation", handleOrientation, true);
+document.querySelectorAll("[data-unit]").forEach(option => {
+  const active = option.dataset.unit === state.unit;
+  option.classList.toggle("active", active);
+  option.setAttribute("aria-pressed", active ? "true" : "false");
+});
+renderWeather();
+renderPrayers();
+renderQibla();
+refresh();
+setInterval(renderPrayers, 30_000);
+
+    </script>
   </body>
 </html>
